@@ -108,6 +108,25 @@ gcloud iam service-accounts add-iam-policy-binding ${SA} \
   --member=serviceAccount:${CB_SA} --role=roles/iam.serviceAccountUser
 ```
 
+**Images must not pile up.** Every deploy pushes a ~70 MB image and a
+fresh ~670 MB buildx cache; the old cache becomes an untagged version
+billed until deleted (Artifact Registry: 0.5 GB free, then $0.10/GB-month).
+Keep the cache tag and the five newest versions (rollback room), delete
+everything else after a day, and expire Cloud Build's source uploads after
+a week (the bucket appears after the first build):
+
+```sh
+gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy \
+  --location=${REGION} --policy=ar-cleanup.json --no-dry-run
+echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":7}}]}' > /tmp/cb-lifecycle.json
+gcloud storage buckets update gs://${PROJECT_ID}_cloudbuild \
+  --lifecycle-file=/tmp/cb-lifecycle.json
+```
+
+`cloudbuild.yaml` builds with `--provenance=false --sbom=false` so each
+build is one manifest; with attestations it is an index plus untagged
+children that the policy counts against `keepCount`.
+
 ## 7. First deploy
 
 ```sh

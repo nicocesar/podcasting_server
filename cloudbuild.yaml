@@ -65,6 +65,12 @@ steps:
       - --build-arg=BUILT_AT=${_BUILT_AT}
       - --cache-from=type=registry,ref=${_CACHE_IMAGE}
       - --cache-to=type=registry,ref=${_CACHE_IMAGE},mode=max
+      # One manifest per build, not an index + attestation children:
+      # the cleanup policy (ar-cleanup.json) counts every version against
+      # keepCount and could delete a kept image's children out from
+      # under it.
+      - --provenance=false
+      - --sbom=false
       - --push
       - .
 
